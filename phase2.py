@@ -48,12 +48,21 @@ def forward_check(
     Returns:
         True if all unvisited customers remain directly reachable; False if a dead-end is detected.
     """
-    # =========================================================================
-    # TODO [Phase 2 - Part A]: Implement Forward Checking.
-    # Tip: Also check whether returning to depot (0) after visiting any single
-    #      remaining node k is feasible: max(l_k, current_time + d(curr, k)) + d(k, 0) <= u_0.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 2]: Implement forward_check in phase2.py")
+    dist = instance.dist_matrix
+    tw = instance.time_windows
+    u_0 = tw[0][1]
+    eps = 1e-6
+
+    for k in unvisited:
+        arrival = current_time + dist[current_node][k]
+        l_k, u_k = tw[k]
+        if arrival > u_k + eps:
+            return False
+        service_k = l_k if arrival < l_k else arrival
+        if service_k + dist[k][0] > u_0 + eps:
+            return False
+
+    return True
 
 
 def order_candidates_mrv(
@@ -82,10 +91,22 @@ def order_candidates_mrv(
     Returns:
         Ordered list of feasible next customer node IDs to branch on.
     """
-    # =========================================================================
-    # TODO [Phase 2 - Part B]: Filter reachable unvisited nodes and sort by Slack / MRV.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 2]: Implement order_candidates_mrv in phase2.py")
+    dist = instance.dist_matrix
+    tw = instance.time_windows
+    eps = 1e-6
+    candidates = []
+
+    for k in unvisited:
+        d = dist[current_node][k]
+        arrival = current_time + d
+        l_k, u_k = tw[k]
+        if arrival <= u_k + eps:
+            start_k = l_k if arrival < l_k else arrival
+            slack = u_k - start_k
+            candidates.append((slack, d, u_k, k))
+
+    candidates.sort()
+    return [item[3] for item in candidates]
 
 
 def solve_csp_backtracking(
@@ -113,24 +134,63 @@ def solve_csp_backtracking(
     """
     start_time = time.process_time()
 
-    # =========================================================================
-    # TODO [Phase 2 - Part C]: Implement recursive (or iterative) Backtracking Search.
-    # Requirements:
-    #   1. Enforce `time.process_time() - start_time < time_limit` inside the search loop
-    #      so the solver exits cleanly when the CPU budget expires.
-    #   2. Base case: When `unvisited` is empty, verify that returning to depot 0
-    #      satisfies `current_time + d(current_node, 0) <= u_0`. If valid, return tour + [0].
-    #   3. Recursive step:
-    #      - Generate reachable candidate next nodes (`current_time + d(curr, nxt) <= u_nxt`):
-    #          * If `use_mrv=True`, use `order_candidates_mrv(...)`.
-    #          * If `use_mrv=False`, order reachable nodes by node ID or distance.
-    #      - For each candidate `nxt`:
-    #          * Compute `next_time = max(l_nxt, current_time + d(curr, nxt))`
-    #          * If `use_fc` is True, call `forward_check(instance, nxt, next_time, unvisited - {nxt})`.
-    #            Prune immediately if False!
-    #          * Recurse; if a complete valid tour is returned, propagate it up immediately.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 2]: Implement solve_csp_backtracking in phase2.py")
+    dist = instance.dist_matrix
+    tw = instance.time_windows
+    u_0 = tw[0][1]
+    eps = 1e-6
+
+    tour = [0]
+    unvisited = set(range(1, instance.num_nodes))
+    nodes_visited = 0
+    timed_out = False
+
+    def backtrack(curr: int, curr_time: float) -> List[int]:
+        nonlocal nodes_visited, timed_out
+        if timed_out:
+            return []
+
+        nodes_visited += 1
+        if nodes_visited & 63 == 0:
+            if time.process_time() - start_time >= time_limit:
+                timed_out = True
+                return []
+
+        if not unvisited:
+            if curr_time + dist[curr][0] <= u_0 + eps:
+                return tour + [0]
+            return []
+
+        if use_mrv:
+            candidates = order_candidates_mrv(instance, curr, curr_time, unvisited)
+        else:
+            candidates = [
+                k for k in sorted(unvisited)
+                if curr_time + dist[curr][k] <= tw[k][1] + eps
+            ]
+
+        for nxt in candidates:
+            if timed_out:
+                return []
+
+            l_nxt, _ = tw[nxt]
+            arrival = curr_time + dist[curr][nxt]
+            next_time = l_nxt if arrival < l_nxt else arrival
+
+            unvisited.remove(nxt)
+            if use_fc and not forward_check(instance, nxt, next_time, unvisited):
+                unvisited.add(nxt)
+                continue
+
+            tour.append(nxt)
+            res = backtrack(nxt, next_time)
+            if res:
+                return res
+            tour.pop()
+            unvisited.add(nxt)
+
+        return []
+
+    return backtrack(0, tw[0][0])
 
 
 def main():
