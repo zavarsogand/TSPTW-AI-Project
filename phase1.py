@@ -46,14 +46,44 @@ def solve_greedy_c(instance: TSPTWInstance, time_limit: float = DEFAULT_TIME_LIM
     Returns:
         List of node IDs representing the constructed tour [0, ..., 0] (or partial tour on failure).
     """
-    # =========================================================================
-    # TODO [Phase 1]: Implement the Greedy-C algorithm described above.
-    # Hints:
-    #   - Use `instance.num_nodes`, `instance.dist_matrix`, and `instance.time_windows`.
-    #   - Remember: depot is node 0; customers are nodes 1 .. instance.num_nodes - 1.
-    #   - Do NOT use external solvers.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 1]: Implement solve_greedy_c in phase1.py")
+    n = instance.num_nodes
+    dist = instance.dist_matrix
+    tw = instance.time_windows
+    eps = 1e-6
+
+    curr = 0
+    curr_time = tw[0][0]
+    tour = [0]
+    unvisited = set(range(1, n))
+
+    while unvisited:
+        next_node = None
+        best_key = None
+        best_arrival = 0.0
+
+        for j in unvisited:
+            d = dist[curr][j]
+            arrival = curr_time + d
+            _, u_j = tw[j]
+            if arrival <= u_j + eps:
+                # pick earliest due date, break ties by arrival time and distance
+                key = (u_j, arrival, d, j)
+                if best_key is None or key < best_key:
+                    best_key = key
+                    next_node = j
+                    best_arrival = arrival
+
+        if next_node is None:
+            return tour
+
+        l_next, _ = tw[next_node]
+        curr_time = max(l_next, best_arrival)
+        tour.append(next_node)
+        unvisited.remove(next_node)
+        curr = next_node
+
+    tour.append(0)
+    return tour
 
 
 def inspect_greedy_trap(instance: TSPTWInstance) -> None:
