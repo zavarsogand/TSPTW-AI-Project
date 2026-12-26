@@ -121,12 +121,31 @@ def hill_climbing(
     Returns:
         (best_tour, history) where history is a list of (elapsed_time, best_cost) tuples.
     """
-    # =========================================================================
-    # TODO [Phase 3 - Part B]: Implement Hill Climbing within `time_limit`.
-    # Hint: Track CPU time using `start_time = time.process_time()` and stop
-    #       when `time.process_time() - start_time >= time_limit`.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement hill_climbing in phase3.py")
+    start_time = time.process_time()
+    curr_tour = initial_tour[:]
+    valid, curr_cost = is_feasible(instance, curr_tour)
+    if not valid:
+        return curr_tour, []
+
+    history: List[Tuple[float, float]] = [(0.0, curr_cost)] if track_history else []
+    step = 0
+
+    while True:
+        if step & 31 == 0 and (time.process_time() - start_time) >= time_limit:
+            break
+        step += 1
+
+        cand = generate_random_neighbor(curr_tour, rng)
+        ok, cand_cost = is_feasible(instance, cand)
+        if ok and cand_cost < curr_cost - 1e-9:
+            curr_tour = cand
+            curr_cost = cand_cost
+            if track_history:
+                history.append((time.process_time() - start_time, curr_cost))
+
+    if track_history:
+        history.append((min(time_limit, time.process_time() - start_time), curr_cost))
+    return curr_tour, history
 
 
 def simulated_annealing(
@@ -152,12 +171,43 @@ def simulated_annealing(
     Returns:
         (best_tour, history) where history is a list of (elapsed_time, best_cost) tuples.
     """
-    # =========================================================================
-    # TODO [Phase 3 - Part C]: Implement Simulated Annealing within `time_limit`.
-    # Hint: Track CPU time using `start_time = time.process_time()` and stop
-    #       when `time.process_time() - start_time >= time_limit`.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement simulated_annealing in phase3.py")
+    start_time = time.process_time()
+    curr_tour = initial_tour[:]
+    valid, curr_cost = is_feasible(instance, curr_tour)
+    if not valid:
+        return curr_tour, []
+
+    best_tour = curr_tour[:]
+    best_cost = curr_cost
+    temp = t_init
+    history: List[Tuple[float, float]] = [(0.0, best_cost)] if track_history else []
+    step = 0
+
+    while True:
+        if step & 31 == 0 and (time.process_time() - start_time) >= time_limit:
+            break
+        step += 1
+
+        cand = generate_random_neighbor(curr_tour, rng)
+        ok, cand_cost = is_feasible(instance, cand)
+        if ok:
+            delta = cand_cost - curr_cost
+            if delta < 0.0 or (temp > 1e-12 and rng.random() < math.exp(-delta / temp)):
+                curr_tour = cand
+                curr_cost = cand_cost
+                if curr_cost < best_cost - 1e-9:
+                    best_tour = curr_tour[:]
+                    best_cost = curr_cost
+                    if track_history:
+                        history.append((time.process_time() - start_time, best_cost))
+
+        # cool down every few iterations
+        if step % 25 == 0:
+            temp = max(t_min, temp * alpha)
+
+    if track_history:
+        history.append((min(time_limit, time.process_time() - start_time), best_cost))
+    return best_tour, history
 
 
 def plot_convergence(
