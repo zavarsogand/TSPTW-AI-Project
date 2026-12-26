@@ -37,10 +37,10 @@ def apply_relocate(tour: List[int], i: int, j: int) -> List[int]:
     Relocate (Or-Opt-1) Move:
     Removes customer at index `i` (1 <= i <= n) and inserts it at index `j` (1 <= j <= n).
     """
-    # =========================================================================
-    # TODO [Phase 3 - Part A1]: Implement Relocate move returning a new tour list.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement apply_relocate in phase3.py")
+    new_tour = tour[:]
+    node = new_tour.pop(i)
+    new_tour.insert(j, node)
+    return new_tour
 
 
 def apply_swap(tour: List[int], i: int, j: int) -> List[int]:
@@ -48,10 +48,9 @@ def apply_swap(tour: List[int], i: int, j: int) -> List[int]:
     Swap Move:
     Exchanges the customers at positions `i` and `j` (1 <= i < j <= n).
     """
-    # =========================================================================
-    # TODO [Phase 3 - Part A2]: Implement Swap move returning a new tour list.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement apply_swap in phase3.py")
+    new_tour = tour[:]
+    new_tour[i], new_tour[j] = new_tour[j], new_tour[i]
+    return new_tour
 
 
 def apply_2opt(tour: List[int], i: int, j: int) -> List[int]:
@@ -62,21 +61,44 @@ def apply_2opt(tour: List[int], i: int, j: int) -> List[int]:
     neighbor generator, consider restricting (j - i) to small windows (e.g., <= 5)
     for higher feasibility acceptance rates!
     """
-    # =========================================================================
-    # TODO [Phase 3 - Part A3]: Implement 2-Opt segment reversal returning a new tour list.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement apply_2opt in phase3.py")
+    return tour[:i] + tour[i:j + 1][::-1] + tour[j + 1:]
 
 
 def generate_random_neighbor(tour: List[int], rng: random.Random) -> List[int]:
     """
     Randomly samples a neighbor tour using one of {Relocate, Swap, 2-Opt}.
     """
-    # =========================================================================
-    # TODO [Phase 3 - Part A4]: Sample operator and valid indices (1 .. len(tour)-2)
-    # and return the candidate neighbor tour.
-    # =========================================================================
-    raise NotImplementedError("TODO [Phase 3]: Implement generate_random_neighbor in phase3.py")
+    n = len(tour) - 2
+    if n < 2:
+        return tour[:]
+
+    op = rng.choice(("relocate", "swap", "2opt"))
+
+    if op == "2opt":
+        # keep segment short so time windows are less likely to break
+        i = rng.randint(1, n - 1)
+        j = rng.randint(i + 1, min(n, i + 6))
+        return apply_2opt(tour, i, j)
+
+    if op == "swap":
+        i = rng.randint(1, n - 1)
+        if rng.random() < 0.7:
+            j = rng.randint(i + 1, min(n, i + 8))
+        else:
+            j = rng.randint(i + 1, n)
+        return apply_swap(tour, i, j)
+
+    # relocate
+    i = rng.randint(1, n)
+    if rng.random() < 0.7:
+        low = max(1, i - 8)
+        high = min(n, i + 8)
+        j = rng.randint(low, high)
+    else:
+        j = rng.randint(1, n)
+    while j == i:
+        j = rng.randint(1, n)
+    return apply_relocate(tour, i, j)
 
 
 # =============================================================================
